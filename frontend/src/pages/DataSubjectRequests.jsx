@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 
+import { useAuth } from '../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api';
 
 function DataSubjectRequests() {
+    const { token } = useAuth();
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -14,12 +17,17 @@ function DataSubjectRequests() {
     });
 
     useEffect(() => {
-        fetchRequests();
-    }, []);
+        if (token) {
+            fetchRequests();
+        }
+    }, [token]);
 
     const fetchRequests = async () => {
         try {
-            const response = await fetch(`${API_URL}/data-subject-requests`);
+            const response = await fetch(`${API_URL}/compliance/requests`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error('Failed to fetch requests');
             const data = await response.json();
             setRequests(data);
             setLoading(false);
@@ -32,11 +40,15 @@ function DataSubjectRequests() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            const response = await fetch(`${API_URL}/data-subject-requests`, {
+            const response = await fetch(`${API_URL}/compliance/requests`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
                 body: JSON.stringify(formData)
             });
+            if (!response.ok) throw new Error('Failed to create request');
             const newRequest = await response.json();
             setRequests([newRequest, ...requests]);
             setShowForm(false);
@@ -48,11 +60,15 @@ function DataSubjectRequests() {
 
     const updateRequestStatus = async (id, status) => {
         try {
-            const response = await fetch(`${API_URL}/data-subject-requests/${id}`, {
+            const response = await fetch(`${API_URL}/compliance/requests/${id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
                 body: JSON.stringify({ status })
             });
+            if (!response.ok) throw new Error('Failed to update request');
             const updatedRequest = await response.json();
             setRequests(requests.map(r => r.id === id ? updatedRequest : r));
         } catch (error) {
@@ -209,10 +225,10 @@ function DataSubjectRequests() {
                                         {request.id}
                                     </td>
                                     <td>
-                                        <span className="badge badge-info">{request.requestType}</span>
+                                        <span className="badge badge-info">{request.request_type || request.requestType}</span>
                                     </td>
                                     <td>
-                                        <div>{request.userName}</div>
+                                        <div>{request.user_name || request.userName}</div>
                                         <div style={{ fontSize: '0.75rem', color: 'var(--color-neutral-500)' }}>
                                             {request.email}
                                         </div>
@@ -220,21 +236,21 @@ function DataSubjectRequests() {
                                     <td style={{ maxWidth: '250px' }}>{request.description}</td>
                                     <td>
                                         <span className={`badge ${request.status === 'completed' ? 'badge-success' :
-                                                request.status === 'in-progress' ? 'badge-warning' :
-                                                    'badge-neutral'
+                                            request.status === 'in-progress' ? 'badge-warning' :
+                                                'badge-neutral'
                                             }`}>
                                             {request.status}
                                         </span>
                                     </td>
                                     <td>
                                         <span className={`badge ${request.priority === 'high' ? 'badge-danger' :
-                                                request.priority === 'medium' ? 'badge-warning' :
-                                                    'badge-neutral'
+                                            request.priority === 'medium' ? 'badge-warning' :
+                                                'badge-neutral'
                                             }`}>
                                             {request.priority || 'medium'}
                                         </span>
                                     </td>
-                                    <td>{new Date(request.submittedDate).toLocaleDateString()}</td>
+                                    <td>{new Date(request.submitted_date || request.submittedDate).toLocaleDateString()}</td>
                                     <td>
                                         <select
                                             value={request.status}

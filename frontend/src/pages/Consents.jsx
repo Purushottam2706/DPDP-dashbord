@@ -1,19 +1,27 @@
 import React, { useState, useEffect } from 'react';
 
+import { useAuth } from '../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api';
 
 function Consents() {
+    const { token } = useAuth();
     const [consents, setConsents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState('all');
 
     useEffect(() => {
-        fetchConsents();
-    }, []);
+        if (token) {
+            fetchConsents();
+        }
+    }, [token]);
 
     const fetchConsents = async () => {
         try {
-            const response = await fetch(`${API_URL}/consents`);
+            const response = await fetch(`${API_URL}/consents/admin/all`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error('Failed to fetch consents');
             const data = await response.json();
             setConsents(data);
             setLoading(false);
@@ -27,9 +35,11 @@ function Consents() {
         if (!confirm('Are you sure you want to withdraw this consent?')) return;
 
         try {
-            const response = await fetch(`${API_URL}/consents/${id}/withdraw`, {
-                method: 'PUT'
+            const response = await fetch(`${API_URL}/consents/admin/${id}/withdraw`, {
+                method: 'PUT',
+                headers: { 'Authorization': `Bearer ${token}` }
             });
+            if (!response.ok) throw new Error('Failed to withdraw consent');
             const updatedConsent = await response.json();
             setConsents(consents.map(c => c.id === id ? updatedConsent : c));
         } catch (error) {
@@ -137,12 +147,12 @@ function Consents() {
                                     <td style={{ fontWeight: '600', color: 'var(--color-accent-500)' }}>
                                         {consent.id}
                                     </td>
-                                    <td>{consent.userName}</td>
+                                    <td>{consent.user_name}</td>
                                     <td>{consent.email}</td>
                                     <td>{consent.purpose}</td>
                                     <td>
                                         <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-                                            {consent.dataCategories.map((cat, idx) => (
+                                            {consent.data_categories && consent.data_categories.map((cat, idx) => (
                                                 <span key={idx} className="badge badge-neutral" style={{ fontSize: '0.7rem' }}>
                                                     {cat}
                                                 </span>
@@ -154,7 +164,7 @@ function Consents() {
                                             {consent.status}
                                         </span>
                                     </td>
-                                    <td>{new Date(consent.grantedDate).toLocaleDateString()}</td>
+                                    <td>{new Date(consent.granted_date).toLocaleDateString()}</td>
                                     <td>
                                         {consent.status === 'active' && (
                                             <button
@@ -167,7 +177,7 @@ function Consents() {
                                         )}
                                         {consent.status === 'withdrawn' && (
                                             <span style={{ fontSize: '0.75rem', color: 'var(--color-neutral-400)' }}>
-                                                Withdrawn {new Date(consent.withdrawnDate).toLocaleDateString()}
+                                                Withdrawn {new Date(consent.withdrawn_date).toLocaleDateString()}
                                             </span>
                                         )}
                                     </td>

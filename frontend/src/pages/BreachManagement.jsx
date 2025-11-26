@@ -1,18 +1,26 @@
 import React, { useState, useEffect } from 'react';
 
+import { useAuth } from '../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api';
 
 function BreachManagement() {
+    const { token } = useAuth();
     const [breaches, setBreaches] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetchBreaches();
-    }, []);
+        if (token) {
+            fetchBreaches();
+        }
+    }, [token]);
 
     const fetchBreaches = async () => {
         try {
-            const response = await fetch(`${API_URL}/breaches`);
+            const response = await fetch(`${API_URL}/compliance/breaches`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error('Failed to fetch breaches');
             const data = await response.json();
             setBreaches(data);
             setLoading(false);
@@ -24,11 +32,15 @@ function BreachManagement() {
 
     const updateBreachStatus = async (id, status) => {
         try {
-            const response = await fetch(`${API_URL}/breaches/${id}`, {
+            const response = await fetch(`${API_URL}/compliance/breaches/${id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
                 body: JSON.stringify({ status })
             });
+            if (!response.ok) throw new Error('Failed to update breach');
             const updatedBreach = await response.json();
             setBreaches(breaches.map(b => b.id === id ? updatedBreach : b));
         } catch (error) {
@@ -118,8 +130,8 @@ function BreachManagement() {
                 {breaches.map((breach) => (
                     <div key={breach.id} className="card" style={{
                         borderLeft: `4px solid ${breach.severity === 'critical' ? 'var(--color-danger-500)' :
-                                breach.severity === 'high' ? 'var(--color-warning-500)' :
-                                    'var(--color-info-500)'
+                            breach.severity === 'high' ? 'var(--color-warning-500)' :
+                                'var(--color-info-500)'
                             }`
                     }}>
                         <div style={{
@@ -134,8 +146,8 @@ function BreachManagement() {
                                         {breach.title}
                                     </h3>
                                     <span className={`badge ${breach.severity === 'critical' ? 'badge-danger' :
-                                            breach.severity === 'high' ? 'badge-warning' :
-                                                'badge-info'
+                                        breach.severity === 'high' ? 'badge-warning' :
+                                            'badge-info'
                                         }`}>
                                         {breach.severity.toUpperCase()}
                                     </span>
@@ -145,7 +157,7 @@ function BreachManagement() {
                                     </span>
                                 </div>
                                 <div style={{ fontSize: '0.875rem', color: 'var(--color-neutral-600)' }}>
-                                    ID: {breach.id} | Discovered: {new Date(breach.discoveryDate).toLocaleString()}
+                                    ID: {breach.id} | Discovered: {new Date(breach.discovery_date || breach.discoveryDate).toLocaleString()}
                                 </div>
                             </div>
 
@@ -182,7 +194,7 @@ function BreachManagement() {
                                     Affected Records
                                 </div>
                                 <div style={{ fontSize: 'var(--font-size-xl)', fontWeight: '700', color: 'var(--color-danger-600)' }}>
-                                    {breach.affectedRecords.toLocaleString()}
+                                    {(breach.affected_records || breach.affectedRecords || 0).toLocaleString()}
                                 </div>
                             </div>
 
@@ -191,7 +203,7 @@ function BreachManagement() {
                                     Data Types Affected
                                 </div>
                                 <div style={{ display: 'flex', gap: 'var(--spacing-xs)', flexWrap: 'wrap' }}>
-                                    {breach.dataTypes.map((type, idx) => (
+                                    {(breach.data_types || breach.dataTypes || []).map((type, idx) => (
                                         <span key={idx} className="badge badge-neutral">
                                             {type}
                                         </span>
@@ -204,11 +216,11 @@ function BreachManagement() {
                                     Notification Status
                                 </div>
                                 <div>
-                                    <span className={`badge ${breach.notificationStatus === 'completed' ? 'badge-success' :
-                                            breach.notificationStatus === 'in-progress' ? 'badge-warning' :
-                                                'badge-neutral'
+                                    <span className={`badge ${(breach.notification_status || breach.notificationStatus) === 'completed' ? 'badge-success' :
+                                        (breach.notification_status || breach.notificationStatus) === 'in-progress' ? 'badge-warning' :
+                                            'badge-neutral'
                                         }`}>
-                                        {breach.notificationStatus.replace(/-/g, ' ').toUpperCase()}
+                                        {(breach.notification_status || breach.notificationStatus || '').replace(/-/g, ' ').toUpperCase()}
                                     </span>
                                 </div>
                             </div>
@@ -229,7 +241,7 @@ function BreachManagement() {
                             </div>
                         </div>
 
-                        {breach.resolutionDate && (
+                        {(breach.resolution_date || breach.resolutionDate) && (
                             <div style={{
                                 marginTop: 'var(--spacing-md)',
                                 paddingTop: 'var(--spacing-md)',
@@ -238,7 +250,7 @@ function BreachManagement() {
                                 color: 'var(--color-success-600)',
                                 fontWeight: '600'
                             }}>
-                                ✅ Resolved on {new Date(breach.resolutionDate).toLocaleString()}
+                                ✅ Resolved on {new Date(breach.resolution_date || breach.resolutionDate).toLocaleString()}
                             </div>
                         )}
                     </div>

@@ -1,18 +1,26 @@
 import React, { useState, useEffect } from 'react';
 
+import { useAuth } from '../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api';
 
 function DataInventory() {
+    const { token } = useAuth();
     const [inventory, setInventory] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetchInventory();
-    }, []);
+        if (token) {
+            fetchInventory();
+        }
+    }, [token]);
 
     const fetchInventory = async () => {
         try {
-            const response = await fetch(`${API_URL}/data-inventory`);
+            const response = await fetch(`${API_URL}/compliance/inventory`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error('Failed to fetch inventory');
             const data = await response.json();
             setInventory(data);
             setLoading(false);
@@ -88,11 +96,11 @@ function DataInventory() {
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-sm)' }}>
                                     <h3 style={{ fontSize: 'var(--font-size-xl)', fontWeight: '700', margin: 0 }}>
-                                        {item.dataCategory}
+                                        {item.data_category || item.dataCategory}
                                     </h3>
                                     <span className={`badge ${item.sensitivity === 'critical' ? 'badge-danger' :
-                                            item.sensitivity === 'high' ? 'badge-warning' :
-                                                'badge-info'
+                                        item.sensitivity === 'high' ? 'badge-warning' :
+                                            'badge-info'
                                         }`}>
                                         {item.sensitivity.toUpperCase()}
                                     </span>
@@ -114,7 +122,7 @@ function DataInventory() {
                                     Processing Purpose
                                 </div>
                                 <div style={{ fontSize: '0.875rem', color: 'var(--color-neutral-700)' }}>
-                                    {item.processingPurpose}
+                                    {item.processing_purpose || item.processingPurpose}
                                 </div>
                             </div>
 
@@ -151,7 +159,7 @@ function DataInventory() {
                                 Data Elements
                             </div>
                             <div style={{ display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap' }}>
-                                {item.dataElements.map((element, idx) => (
+                                {(item.data_elements || item.dataElements || []).map((element, idx) => (
                                     <span key={idx} className="badge badge-neutral">
                                         {element}
                                     </span>

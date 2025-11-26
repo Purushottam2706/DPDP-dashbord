@@ -1,5 +1,13 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+
+// User Pages
+import Login from './pages/Login';
+import Register from './pages/Register';
+import UserDashboard from './pages/UserDashboard';
+
+// Admin Pages
 import Dashboard from './pages/Dashboard';
 import Consents from './pages/Consents';
 import DataSubjectRequests from './pages/DataSubjectRequests';
@@ -7,25 +15,37 @@ import DataInventory from './pages/DataInventory';
 import BreachManagement from './pages/BreachManagement';
 import AuditLogs from './pages/AuditLogs';
 
-function App() {
-    return (
-        <Router>
-            <AppContent />
-        </Router>
-    );
+// Protected Route Component
+function ProtectedRoute({ children, requireAdmin = false }) {
+    const { isAuthenticated, isAdmin, loading } = useAuth();
+
+    if (loading) {
+        return <div style={{ textAlign: 'center', padding: '3rem' }}>Loading...</div>;
+    }
+
+    if (!isAuthenticated()) {
+        return <Navigate to="/login" replace />;
+    }
+
+    if (requireAdmin && !isAdmin()) {
+        return <Navigate to="/user-dashboard" replace />;
+    }
+
+    return children;
 }
 
-function AppContent() {
+// Admin Layout Component
+function AdminLayout() {
     const location = useLocation();
-    const [sidebarOpen, setSidebarOpen] = useState(false);
+    const { user, logout } = useAuth();
 
     const navItems = [
-        { path: '/', label: 'Dashboard', icon: '📊' },
-        { path: '/consents', label: 'Consent Management', icon: '✅' },
-        { path: '/requests', label: 'Data Subject Requests', icon: '📝' },
-        { path: '/inventory', label: 'Data Inventory', icon: '🗃️' },
-        { path: '/breaches', label: 'Breach Management', icon: '🚨' },
-        { path: '/audit-logs', label: 'Audit Logs', icon: '📜' }
+        { path: '/admin', label: 'Dashboard', icon: '📊' },
+        { path: '/admin/consents', label: 'Consent Management', icon: '✅' },
+        { path: '/admin/requests', label: 'Data Subject Requests', icon: '📝' },
+        { path: '/admin/inventory', label: 'Data Inventory', icon: '🗃️' },
+        { path: '/admin/breaches', label: 'Breach Management', icon: '🚨' },
+        { path: '/admin/audit-logs', label: 'Audit Logs', icon: '📜' }
     ];
 
     const getPageTitle = () => {
@@ -36,13 +56,13 @@ function AppContent() {
     return (
         <div className="app-container">
             {/* Sidebar */}
-            <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+            <aside className="sidebar">
                 <div className="sidebar-logo">
                     <div className="logo-container">
                         <div className="logo-icon">🔒</div>
                         <div className="logo-text">
                             <h2>DPDP Portal</h2>
-                            <p>Compliance Hub</p>
+                            <p>Admin</p>
                         </div>
                     </div>
                 </div>
@@ -53,7 +73,6 @@ function AppContent() {
                             key={item.path}
                             to={item.path}
                             className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
-                            onClick={() => setSidebarOpen(false)}
                         >
                             <span className="nav-icon">{item.icon}</span>
                             <span>{item.label}</span>
@@ -70,12 +89,25 @@ function AppContent() {
                         color: 'var(--color-neutral-300)'
                     }}>
                         <div style={{ fontWeight: '600', marginBottom: '0.5rem', color: 'white' }}>
-                            📅 Compliance Status
+                            👤 {user?.full_name}
                         </div>
-                        <div>Last Updated: Nov 25, 2024</div>
-                        <div style={{ marginTop: '0.5rem' }}>
-                            <span style={{ color: '#4ade80', fontWeight: '600' }}>●</span> All Systems Operational
-                        </div>
+                        <div>{user?.email}</div>
+                        <button
+                            onClick={logout}
+                            style={{
+                                marginTop: '0.5rem',
+                                width: '100%',
+                                padding: '0.5rem',
+                                background: 'rgba(255,255,255,0.1)',
+                                border: '1px solid rgba(255,255,255,0.2)',
+                                borderRadius: '0.375rem',
+                                color: 'white',
+                                fontSize: '0.75rem',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            🚪 Logout
+                        </button>
                     </div>
                 </div>
             </aside>
@@ -88,12 +120,7 @@ function AppContent() {
                         <h1>{getPageTitle()}</h1>
                     </div>
                     <div className="header-actions">
-                        <button className="btn btn-secondary">
-                            👤 Admin User
-                        </button>
-                        <button className="btn btn-primary">
-                            📥 Export Report
-                        </button>
+                        <span className="badge badge-success">Admin</span>
                     </div>
                 </header>
 
@@ -110,6 +137,43 @@ function AppContent() {
                 </main>
             </div>
         </div>
+    );
+}
+
+function App() {
+    return (
+        <AuthProvider>
+            <Router>
+                <Routes>
+                    {/* Public Routes */}
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+
+                    {/* User Route */}
+                    <Route
+                        path="/user-dashboard"
+                        element={
+                            <ProtectedRoute>
+                                <UserDashboard />
+                            </ProtectedRoute>
+                        }
+                    />
+
+                    {/* Admin Routes */}
+                    <Route
+                        path="/admin/*"
+                        element={
+                            <ProtectedRoute requireAdmin={true}>
+                                <AdminLayout />
+                            </ProtectedRoute>
+                        }
+                    />
+
+                    {/* Default Redirect */}
+                    <Route path="/" element={<Navigate to="/login" replace />} />
+                </Routes>
+            </Router>
+        </AuthProvider>
     );
 }
 

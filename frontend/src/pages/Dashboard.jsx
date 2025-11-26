@@ -1,19 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
+import { useAuth } from '../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api';
 
 function Dashboard() {
+    const { token } = useAuth();
     const [dashboardData, setDashboardData] = useState(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetchDashboardData();
-    }, []);
+        if (token) {
+            fetchDashboardData();
+        }
+    }, [token]);
 
     const fetchDashboardData = async () => {
         try {
-            const response = await fetch(`${API_URL}/compliance/dashboard`);
+            const response = await fetch(`${API_URL}/compliance/dashboard`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error('Failed to fetch dashboard data');
             const data = await response.json();
             setDashboardData(data);
             setLoading(false);

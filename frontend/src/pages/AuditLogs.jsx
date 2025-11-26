@@ -1,19 +1,27 @@
 import React, { useState, useEffect } from 'react';
 
+import { useAuth } from '../context/AuthContext';
+
 const API_URL = 'http://localhost:5000/api';
 
 function AuditLogs() {
+    const { token } = useAuth();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState('all');
 
     useEffect(() => {
-        fetchLogs();
-    }, []);
+        if (token) {
+            fetchLogs();
+        }
+    }, [token]);
 
     const fetchLogs = async () => {
         try {
-            const response = await fetch(`${API_URL}/audit-logs`);
+            const response = await fetch(`${API_URL}/compliance/audit-logs`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok) throw new Error('Failed to fetch audit logs');
             const data = await response.json();
             setLogs(data);
             setLoading(false);
@@ -203,10 +211,10 @@ function AuditLogs() {
                                         paddingLeft: '2.5rem'
                                     }}>
                                         <div>
-                                            <span style={{ fontWeight: '600' }}>User:</span> {log.user}
+                                            <span style={{ fontWeight: '600' }}>User:</span> {log.user_id || log.user}
                                         </div>
                                         <div>
-                                            <span style={{ fontWeight: '600' }}>IP:</span> {log.ipAddress}
+                                            <span style={{ fontWeight: '600' }}>IP:</span> {log.ip_address || log.ipAddress}
                                         </div>
                                     </div>
                                 </div>
